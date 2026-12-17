@@ -2,11 +2,15 @@
 # Distributed under the terms of the Modified BSD License.
 
 import os
+import subprocess
+import sys
 from uuid import uuid4
 
 import pytest
 from jupyter_client import KernelConnectionInfo
 from validators import TEST_USER, YarnValidator
+
+from gateway_provisioners.cli.yarn_specapp import YarnSpecInstaller
 
 YARN_SEED_ENV = {
     "KERNEL_USERNAME": TEST_USER,
@@ -54,3 +58,28 @@ async def test_lifecycle(init_api_mocks, response_manager, get_provisioner, seed
 
     await provisioner.cleanup(restart=False)
     assert provisioner.has_process is False, "has_process property has unexpected value: True"
+
+
+def test_localized_python_launcher_imports_its_listener(tmp_path):
+    spark_home = tmp_path / "spark"
+    submit = spark_home / "bin" / "spark-submit"
+    submit.parent.mkdir(parents=True)
+    # The cluster driver receives the submitted application, without sibling files.
+    submit.write_text(
+        '#!/bin/sh\ncp "$1" "$PWD/application.py" && exec "$PYTHON" "$PWD/application.py" --help\n'
+    )
+    submit.chmod(0o755)
+    staging = tmp_path / "kernelspec"
+    installer = YarnSpecInstaller()
+    installer.validate_parameters()
+    installer._copy_kernel_spec_files(str(staging))
+
+    result = subprocess.run(  # noqa: S603
+        ["/bin/bash", str(staging / "bin" / "run.sh")],
+        cwd=tmp_path,
+        env={"PATH": os.defpath, "PYTHON": sys.executable, "SPARK_HOME": str(spark_home)},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "--kernel-id" in result.stdout
