@@ -82,7 +82,7 @@ kernel.json logo-64x64.png
 run.sh
 
 /usr/local/share/jupyter/kernels/yarn_spark_python/scripts:
-launch_ipykernel.py server_listener.py
+launch_ipykernel.py server_listener.py launch_yarn.py
 ```
 
 where each provides the following function:
@@ -101,6 +101,11 @@ where each provides the following function:
   implemented in the language of the kernel and is responsible for creating the local connection information, asynchronously
   starting a SparkContext (if asked), spawning a listener process to receive interrupts and shutdown requests, and starting
   the IPyKernel itself.
+- `scripts/launch_yarn.py` - the Python application submitted to Spark. The installer bundles
+  `launch_ipykernel.py` and `server_listener.py` in this executable Python archive so the
+  YARN driver receives both, even when the kernelspec directory is only on the submission host.
+  To customize these sources, edit them before generating the kernelspec. Changes made after
+  installation also require rebuilding the submitted archive.
 - `scripts/server_listener.py` - utilized by both Python and R kernels, this file is responsible for encrypting the
   connection information and sending it back to the host application, then listening for interrupt and shutdown requests.
 

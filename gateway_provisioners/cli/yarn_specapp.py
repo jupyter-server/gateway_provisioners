@@ -2,6 +2,8 @@
 # Distributed under the terms of the Modified BSD License.
 import os
 import sys
+from pathlib import Path
+from zipfile import ZipFile
 
 from jupyter_core.application import JupyterApp
 from overrides import overrides
@@ -201,6 +203,17 @@ HADOOP_CONFIG_DIR to determine the active resource manager.
 
         # sanitize kernel_name
         self.kernel_name = self.kernel_name.replace(" ", "_")
+
+    @overrides
+    def _copy_kernel_spec_files(self, staging_dir: str) -> None:
+        super()._copy_kernel_spec_files(staging_dir)
+        if self.kernel_spec_dir_name == DEFAULT_KERNEL_NAMES[PYTHON]:
+            scripts = Path(staging_dir) / "scripts"
+            # Spark recognizes a Python application by its .py suffix. YARN localizes
+            # that single file, so make it an executable Python zip with its dependency.
+            with ZipFile(scripts / "launch_yarn.py", "w") as app:
+                app.write(scripts / "launch_ipykernel.py", "__main__.py")
+                app.write(scripts / "server_listener.py", "server_listener.py")
 
     @overrides
     def add_optional_config_entries(self, config_stanza: dict) -> None:
